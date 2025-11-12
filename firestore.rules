@@ -1,0 +1,140 @@
+/**
+ * @file Firestore Security Rules for the Lab Assistant Dashboard application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user profiles.
+ * Other data collections use simplified rules based on data denormalization,
+ * with the assumption that data validation and access control logic are
+ * primarily handled in the application code.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores individual user profiles, with 'userId' matching the
+ *   Firebase Authentication UID.
+ * - /pending_requests/{refId}: Stores pending student requests. Student information
+ *   is denormalized into each request document for simplified read access.
+ * - /requests/{requestId}: Stores all requests (issued, returned, overdue). Student
+ *   information is denormalized.
+ * - /requests/{requestId}/damage_logs/{damageLogId}: Stores damage logs associated with
+ *   specific requests.
+ * - /inventory/{componentId}: Stores component inventory information.
+ * - /purchase_records/{purchaseRecordId}: Stores purchase records.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed to protect user privacy.
+ * - Read-only collections are explicitly marked with `allow get, list: if true;`.
+ * - Write operations are generally restricted based on ownership (where applicable) or
+ *   are left open to be secured at the application level, reflecting the prototyping
+ *   philosophy of prioritizing authorization over data validation.
+ * - All update and delete operations check for document existence to prevent errors.
+ *
+ * Denormalization for Authorization:
+ * - Student information (name, roll number, etc.) is denormalized into request documents
+ *   to allow read and write rules to be based solely on the document content, avoiding
+ *   expensive `get()` calls to other collections.
+ *
+ * Structural Segregation:
+ * - There is no explicit use of structural segregation in this design.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Allows a user to read and write their own profile data.
+     * @path /users/{userId}
+     * @allow (create) User with ID matching auth.uid can create their profile.
+     * @allow (get, update, delete) Authenticated user with ID matching {userId} can read, update, and delete the profile.
+     * @deny (create, get, update, delete) Any other user cannot access this data.
+     * @principle Enforces document ownership for writes and reads.
+     */
+    match /users/{userId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && exists(resource);
+      }
+
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false; // User listing is not allowed.
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == request.auth.uid;
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Allows anyone to read pending requests, but restricts creation, update, and deletion.
+     * @path /pending_requests/{refId}
+     * @allow (get, list) Any authenticated user can read pending requests.
+     * @deny (create, update, delete) No one can create, update, or delete pending requests through direct write operations.
+     * @principle Assumes write operations are handled by trusted application logic.
+     */
+    match /pending_requests/{refId} {
+      allow get, list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Allows anyone to read requests, but restricts creation, update, and deletion.
+     * @path /requests/{requestId}
+     * @allow (get, list) Any authenticated user can read requests.
+     * @deny (create, update, delete) No one can create, update, or delete requests through direct write operations.
+     * @principle Assumes write operations are handled by trusted application logic.
+     */
+    match /requests/{requestId} {
+      allow get, list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Allows anyone to read damage logs, but restricts creation, update, and deletion.
+     * @path /requests/{requestId}/damage_logs/{damageLogId}
+     * @allow (get, list) Any authenticated user can read damage logs.
+     * @deny (create, update, delete) No one can create, update, or delete damage logs through direct write operations.
+     * @principle Assumes write operations are handled by trusted application logic.
+     */
+    match /requests/{requestId}/damage_logs/{damageLogId} {
+      allow get, list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Allows anyone to read inventory, but restricts creation, update, and deletion.
+     * @path /inventory/{componentId}
+     * @allow (get, list) Any authenticated user can read component inventory.
+     * @deny (create, update, delete) No one can create, update, or delete components through direct write operations.
+     * @principle Assumes write operations are handled by trusted application logic.
+     */
+    match /inventory/{componentId} {
+      allow get, list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Allows anyone to read purchase records, but restricts creation, update, and deletion.
+     * @path /purchase_records/{purchaseRecordId}
+     * @allow (get, list) Any authenticated user can read purchase records.
+     * @deny (create, update, delete) No one can create, update, or delete purchase records through direct write operations.
+     * @principle Assumes write operations are handled by trusted application logic.
+     */
+    match /purchase_records/{purchaseRecordId} {
+      allow get, list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

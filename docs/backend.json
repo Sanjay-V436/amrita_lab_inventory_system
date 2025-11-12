@@ -1,0 +1,117 @@
+
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user account for the Lab Assistant Dashboard application.",
+      "properties": {
+        "username": {
+          "type": "string",
+          "description": "The username of the user account."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "username",
+        "email"
+      ]
+    },
+    "Component": {
+        "title": "Component",
+        "type": "object",
+        "description": "Represents a component in the inventory.",
+        "properties": {
+            "name": { "type": "string" },
+            "totalQuantity": { "type": "number" },
+            "availableStock": { "type": "number" }
+        },
+        "required": ["name", "totalQuantity", "availableStock"]
+    },
+    "PurchaseRecord": {
+        "title": "Purchase Record",
+        "type": "object",
+        "description": "Represents a record of a component purchase.",
+        "properties": {
+            "date": { "type": "string", "format": "date-time" },
+            "componentName": { "type": "string" },
+            "quantityPurchased": { "type": "number" },
+            "supplier": { "type": "string" },
+            "invoiceId": { "type": "string" }
+        },
+        "required": ["date", "componentName", "quantityPurchased", "supplier", "invoiceId"]
+    },
+    "Request": {
+        "title": "Request",
+        "type": "object",
+        "description": "Represents a student's request for components.",
+        "properties": {
+            "refId": { "type": "string" },
+            "studentName": { "type": "string" },
+            "rollNo": { "type": "string" },
+            "submissionDate": { "type": "string", "format": "date-time" },
+            "issueDate": { "type": "string", "format": "date-time" },
+            "expectedReturnDate": { "type": "string", "format": "date-time" },
+            "status": { "type": "string", "enum": ["pending", "issued", "returned", "overdue"] },
+            "components": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "componentId": { "type": "string" },
+                        "name": { "type": "string" },
+                        "quantity": { "type": "number" }
+                    },
+                    "required": ["componentId", "name", "quantity"]
+                }
+            }
+        },
+        "required": ["refId", "studentName", "rollNo", "submissionDate", "status", "components"]
+    },
+    "DamageLog": {
+        "title": "Damage Log",
+        "type": "object",
+        "description": "Represents a log of a damaged component.",
+        "properties": {
+            "componentName": { "type": "string" },
+            "remarks": { "type": "string" },
+            "loggedAt": { "type": "string", "format": "date-time" },
+            "refId": { "type": "string" }
+        },
+        "required": ["componentName", "remarks", "loggedAt", "refId"]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous",
+      "google.com"
+    ]
+  },
+  "firestore": {
+      "/users/{userId}": {
+        "schema": { "$ref": "#/entities/User" },
+        "description": "Stores user profiles. The 'userId' parameter is the Firebase Authentication UID."
+      },
+      "/inventory/{componentId}": {
+          "schema": { "$ref": "#/entities/Component" },
+          "description": "Stores component inventory information."
+      },
+      "/purchase_records/{purchaseRecordId}": {
+          "schema": { "$ref": "#/entities/PurchaseRecord" },
+          "description": "Stores purchase records."
+      },
+      "/requests/{requestId}": {
+          "schema": { "$ref": "#/entities/Request" },
+          "description": "Stores all requests (issued, returned, overdue)."
+      },
+      "/requests/{requestId}/damage_logs/{damageLogId}": {
+          "schema": { "$ref": "#/entities/DamageLog" },
+          "description": "Stores damage logs associated with a specific request."
+      }
+  }
+}
